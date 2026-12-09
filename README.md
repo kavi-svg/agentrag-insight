@@ -28,7 +28,7 @@ python manage.py ingest_docs .
 python manage.py runserver
 ```
 
-The sample `.txt` documents are in the repository root, so `ingest_docs .` loads them. Open http://127.0.0.1:8000/ in your browser.
+The sample `.txt` documents are in the repository root, so `ingest_docs .` loads them. http://127.0.0.1:8000/ in your browser.
 
 ## Ask a question
 
