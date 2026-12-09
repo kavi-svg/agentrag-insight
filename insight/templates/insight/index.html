@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentRAG Insight</title>
+<style>
+  :root { --bg:#0f1420; --card:#171e2e; --line:#26304a; --fg:#e8ecf5; --mute:#8d99b5; --acc:#4f8cff; --ok:#3ecf8e; --warn:#f5a524; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:880px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:26px; margin:0 0 4px; } .sub { color:var(--mute); margin:0 0 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  form { display:flex; gap:10px; } input { flex:1; padding:12px 14px; border-radius:8px; border:1px solid var(--line); background:#0c111c; color:var(--fg); font-size:15px; }
+  button { padding:12px 18px; border:0; border-radius:8px; background:var(--acc); color:#fff; font-weight:600; cursor:pointer; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; } .chip { font-size:13px; color:var(--mute); border:1px solid var(--line); border-radius:99px; padding:4px 10px; cursor:pointer; }
+  .meta { display:flex; gap:14px; flex-wrap:wrap; color:var(--mute); font-size:13px; margin-top:10px; }
+  .pill { padding:2px 9px; border-radius:99px; font-size:12px; font-weight:600; } .ok { background:#12372a; color:var(--ok); } .warn { background:#3b2c0e; color:var(--warn); }
+  .cite { border-left:3px solid var(--acc); padding:6px 12px; margin:8px 0; color:var(--mute); font-size:13.5px; } .cite b { color:var(--fg); }
+  .step { display:flex; justify-content:space-between; font-size:13px; padding:5px 0; border-bottom:1px dashed var(--line); } .step span:first-child { color:var(--acc); font-weight:600; }
+  h3 { margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); } .hide { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AgentRAG Insight</h1>
+  <p class="sub">Multi-agent retrieval-augmented analysis with tool-calling validation and groundedness checks.</p>
+  <div class="card">
+    <form id="f"><input id="q" placeholder="Ask a question about the indexed documents…" autocomplete="off"><button>Ask</button></form>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div id="out" class="hide">
+    <div class="card"><h3>Answer</h3><div id="ans"></div><div class="meta" id="meta"></div></div>
+    <div class="card"><h3>Citations</h3><div id="cites"></div></div>
+    <div class="card"><h3>Agent trace</h3><div id="trace"></div></div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const examples = ["How does retrieval-augmented generation reduce hallucinations?", "Compare dense retrieval and keyword search", "How many documents are indexed?"];
+examples.forEach(e => { const c = document.createElement('span'); c.className='chip'; c.textContent=e; c.onclick=()=>{ $('q').value=e; run(); }; $('chips').appendChild(c); });
+$('f').onsubmit = e => { e.preventDefault(); run(); };
+async function run() {
+  const question = $('q').value.trim(); if (!question) return;
+  const r = await fetch('/api/ask/', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({question})});
+  const d = await r.json(); $('out').classList.remove('hide');
+  if (d.error) { $('ans').textContent = d.error; return; }
+  $('ans').textContent = d.answer;
+  const cls = d.abstained ? 'warn' : 'ok';
+  $('meta').innerHTML = `<span class="pill ${cls}">${d.abstained ? 'abstained' : 'confidence ' + d.confidence}</span><span>intent: ${d.intent}</span><span>groundedness: ${d.groundedness}</span><span>${d.latency_ms} ms</span>`;
+  $('cites').innerHTML = d.citations.map(c => `<div class="cite"><b>[${c.ref}] ${esc(c.document)}</b> · score ${c.score}<br>${esc(c.snippet)}…</div>`).join('') || '<span class="sub">No citations.</span>';
+  $('trace').innerHTML = d.trace.map(t => `<div class="step"><span>${t.agent}</span><span>${esc(t.summary)} · ${t.ms} ms</span></div>`).join('');
+}
+</script>
+</body>
+</html>
